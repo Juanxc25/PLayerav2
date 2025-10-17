@@ -1,0 +1,10 @@
+{
+  "extends": "next/core-web-vitals",
+  "compilerOptions": {
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {},
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true
+  }
+}
