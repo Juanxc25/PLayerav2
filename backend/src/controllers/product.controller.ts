@@ -4,7 +4,7 @@ import { ProductService } from '../services/product.service.js';
 import {
   ListQuerySchema,
   CreateProductSchema,
-  CreateVariantSchema, 
+  CreateVariantSchema,
 } from '../validators/product.validator.js';
 
 export class ProductController {
@@ -23,12 +23,10 @@ export class ProductController {
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.flatten() });
       }
-
       const result = await this.service.listProducts(parsed.data);
-
       return res.json(result);
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 
@@ -38,7 +36,6 @@ export class ProductController {
   getProductBySlug = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { slug } = req.params;
-
       const product = await this.service.getProductBySlug(slug);
 
       if (!product) {
@@ -47,12 +44,15 @@ export class ProductController {
 
       return res.json(product);
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 
   /**
    * POST /api/v1/products - Crea un nuevo producto
+   * Acepta:
+   *  - clubId (UUID) o clubSlug (slug)  [exclusivos]
+   *  - seasonId (UUID) o seasonCode     [exclusivos]
    */
   createProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -62,16 +62,24 @@ export class ProductController {
       }
 
       const created = await this.service.createProduct(parsed.data);
-
       return res.status(201).json(created);
-    } catch (error: any) {
-      if (error?.code === 'P2002') {
+    } catch (error: unknown) {
+      const err = error as { code?: string; meta?: unknown; name?: string; flatten?: () => unknown } | undefined;
+
+      // Prisma unique constraint (slug duplicado, etc.)
+      if (err?.code === 'P2002') {
         return res.status(409).json({
           error: 'Unique constraint failed',
-          meta: error?.meta,
+          meta: err?.meta,
         });
       }
-      next(error);
+
+      // ZodError (por si se propagara desde otra capa)
+      if (err?.name === 'ZodError') {
+        return res.status(400).json({ error: err.flatten?.() ?? 'Validation error' });
+      }
+
+      return next(error);
     }
   };
 
@@ -86,16 +94,22 @@ export class ProductController {
       }
 
       const created = await this.service.createVariant(parsed.data);
-
       return res.status(201).json(created);
-    } catch (error: any) {
-      if (error?.code === 'P2002') {
+    } catch (error: unknown) {
+      const err = error as { code?: string; meta?: unknown; name?: string; flatten?: () => unknown } | undefined;
+
+      if (err?.code === 'P2002') {
         return res.status(409).json({
           error: 'Unique constraint failed',
-          meta: error?.meta,
+          meta: err?.meta,
         });
       }
-      next(error);
+
+      if (err?.name === 'ZodError') {
+        return res.status(400).json({ error: err.flatten?.() ?? 'Validation error' });
+      }
+
+      return next(error);
     }
   };
-}  
+}

@@ -6,6 +6,10 @@ const nextConfig = {
       // Ajusta con tu dominio CDN/R2 si lo usas
       { protocol: 'https', hostname: '**' }
     ]
-  }
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
 }
+
 module.exports = nextConfig

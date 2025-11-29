@@ -8,6 +8,11 @@ import type {
   CreateProductDTO,
   CreateVariantDTO,
 } from '../types/product.types.js';
+import type { Prisma } from '@prisma/client';
+
+// Alias de tipos genéricos seguros (evitan `any`)
+type Where = Record<string, unknown>;
+type VariantFilters = Record<string, unknown>;
 
 export class ProductRepository {
   async findMany(
@@ -25,33 +30,82 @@ export class ProductRepository {
       inStock,
       limit,
       cursor,
+      search,
     } = filters;
 
-    const productWhere: any = {};
-    if (club) productWhere.club = { slug: club };
-    if (season) productWhere.season = { code: season };
-    if (style) productWhere.jerseyStyle = style;
+    // Filtros a nivel producto
+    const productWhere: Where = {};
+    if (club) (productWhere as Record<string, unknown>).club = { slug: club };
+    if (season) (productWhere as Record<string, unknown>).season = { code: season };
+    if (style) (productWhere as Record<string, unknown>).jerseyStyle = style;
 
-    const variantFilters: any = {};
-    if (size) variantFilters.size = size;
-    if (audience) variantFilters.audience = audience;
-    if (sleeve) variantFilters.sleeve = sleeve;
+    // Filtros a nivel variante
+    const variantFilters: VariantFilters = {};
+    if (size) (variantFilters as Record<string, unknown>).size = size;
+    if (audience) (variantFilters as Record<string, unknown>).audience = audience;
+    if (sleeve) (variantFilters as Record<string, unknown>).sleeve = sleeve;
+
     if (minPrice !== undefined || maxPrice !== undefined) {
-      variantFilters.priceCents = {};
-      if (minPrice !== undefined) variantFilters.priceCents.gte = minPrice;
-      if (maxPrice !== undefined) variantFilters.priceCents.lte = maxPrice;
+      const price: { gte?: number; lte?: number } = {};
+      if (minPrice !== undefined) price.gte = minPrice;
+      if (maxPrice !== undefined) price.lte = maxPrice;
+      (variantFilters as Record<string, unknown>).priceCents = price;
     }
 
     const showOnlyInStock = inStock === true;
     if (Object.keys(variantFilters).length > 0 || showOnlyInStock) {
-      variantFilters.stock = { gt: 0 };
+      (variantFilters as Record<string, unknown>).stock = { gt: 0 };
     }
 
-    let where: any = { ...productWhere };
+    // Base where (producto)
+    let where: Where = { ...productWhere };
     if (Object.keys(variantFilters).length > 0) {
-      where.variants = { some: variantFilters };
+      (where as Record<string, unknown>).variants = { some: variantFilters };
     }
 
+    // --- Búsqueda sin acentos (sin extensiones, usando translate) -------------
+    if (search && search.trim().length > 0) {
+      // Mapeo básico de acentos comunes a ASCII
+      const FROM = 'ÁÉÍÓÚáéíóúÄËÏÖÜäëïöüÀÈÌÒÙàèìòùÇçÑñ';
+      const TO   = 'AEIOUaeiouAEIOUaeiouAEIOUaeiouCcNn';
+
+      // Patrón LIKE, p.ej. "%mexico%"
+      const q = `%${search.toLowerCase()}%`;
+
+      // Obtenemos IDs de productos que matchean por nombre/descr/club ignorando acentos
+      const matched = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT p.id
+        FROM "Product" p
+        LEFT JOIN "Club" c ON c.id = p."clubId"
+        WHERE
+          lower(translate(p.name, ${FROM}, ${TO})) LIKE lower(translate(${q}, ${FROM}, ${TO}))
+          OR lower(translate(p.description, ${FROM}, ${TO})) LIKE lower(translate(${q}, ${FROM}, ${TO}))
+          OR lower(translate(c.name, ${FROM}, ${TO})) LIKE lower(translate(${q}, ${FROM}, ${TO}))
+        LIMIT 1000
+      `;
+
+      const matchedIds = matched.map(r => r.id);
+
+      // Si no hay matches por texto, devolvemos vacío temprano (respeta filtros comunes)
+      if (matchedIds.length === 0) {
+        return {
+          items: [],
+          pagination: {
+            nextCursor: null,
+            hasMore: false,
+            count: 0,
+            limit,
+            total: 0,
+          },
+        };
+      }
+
+      // Combinamos la búsqueda por texto con el resto de filtros usando id IN (...)
+      (where as Record<string, unknown>).id = { in: matchedIds };
+    }
+    // --------------------------------------------------------------------------
+
+    // Paginación por cursor (createdAt DESC, id DESC)
     const decoded = decodeCursor(cursor);
     if (decoded) {
       where = {
@@ -75,11 +129,20 @@ export class ProductRepository {
     const orderBy = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
     const take = limit + 1;
 
-    const variantsInclude =
-      Object.keys(variantFilters).length > 0 ? { where: variantFilters } : true;
+    // Incluir solo las variantes que cumplen los filtros (si hay), con tipo de Prisma
+    const variantsInclude: true | { where: Prisma.ProductVariantWhereInput } =
+      Object.keys(variantFilters).length > 0
+        ? { where: variantFilters as Prisma.ProductVariantWhereInput }
+        : true;
+
+    // Cast del where a tipo de Prisma para la consulta
+    const prismaWhere = where as unknown as Prisma.ProductWhereInput;
+
+    // total para paginación UX
+    const total = await prisma.product.count({ where: prismaWhere });
 
     const items = await prisma.product.findMany({
-      where,
+      where: prismaWhere,
       include: {
         images: true,
         variants: variantsInclude,
@@ -90,11 +153,12 @@ export class ProductRepository {
       take,
     });
 
+    // Cursor siguiente
     let nextCursor: string | null = null;
     let data = items;
 
     if (items.length > limit) {
-      const last = items[limit - 1];
+      const last = items[limit - 1]!;
       data = items.slice(0, limit);
       nextCursor = encodeCursor({
         createdAt: last.createdAt.toISOString(),
@@ -109,6 +173,7 @@ export class ProductRepository {
         hasMore: items.length > limit,
         count: data.length,
         limit,
+        total,
       },
     };
   }

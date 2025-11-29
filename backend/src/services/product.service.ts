@@ -1,3 +1,4 @@
+import { prisma } from '../lib/prisma.js';
 import { ProductRepository } from '../repositories/product.repository.js';
 import type {
   ListProductFilters,
@@ -5,6 +6,7 @@ import type {
   ProductWithRelations,
   CreateProductDTO,
   CreateVariantDTO,
+  CreateProductInput,
 } from '../types/product.types.js';
 
 export class ProductService {
@@ -20,9 +22,6 @@ export class ProductService {
   async listProducts(
     filters: ListProductFilters
   ): Promise<PaginatedResponse<ProductWithRelations>> {
-    // Aquí puedes agregar validaciones de negocio adicionales
-    // Por ejemplo: restricciones según el usuario, transformaciones, etc.
-    
     return await this.repository.findMany(filters);
   }
 
@@ -33,38 +32,66 @@ export class ProductService {
     if (!slug || slug.trim().length === 0) {
       throw new Error('Slug is required');
     }
-
     return await this.repository.findBySlug(slug);
   }
 
   /**
    * Crea un nuevo producto
+   * - Acepta clubId O clubSlug
+   * - Acepta seasonId O seasonCode
+   * - Normaliza slug a minúsculas
    */
-  async createProduct(data: CreateProductDTO) {
-    // Validaciones de negocio adicionales
-    // Por ejemplo: verificar que el club y season existen, normalizar datos, etc.
-    
-    // Normalizar slug (asegurar lowercase)
-    const normalizedData = {
-      ...data,
-      slug: data.slug.toLowerCase(),
-      description: data.description || '',
+  async createProduct(data: CreateProductInput) {
+    // Normalización básica
+    const slug = data.slug.toLowerCase();
+    const description = data.description ?? '';
+
+    // Resolver clubId si vino clubSlug
+    let clubId = data.clubId;
+    if (!clubId && data.clubSlug) {
+      const club = await prisma.club.findUnique({ where: { slug: data.clubSlug } });
+      if (!club) {
+        throw new Error(`Club no encontrado para slug "${data.clubSlug}"`);
+      }
+      clubId = club.id;
+    }
+
+    // Resolver seasonId si vino seasonCode
+    let seasonId = data.seasonId;
+    if (!seasonId && data.seasonCode) {
+      const season = await prisma.season.findUnique({ where: { code: data.seasonCode } });
+      if (!season) {
+        throw new Error(`Temporada no encontrada para código "${data.seasonCode}"`);
+      }
+      seasonId = season.id;
+    }
+
+    // DTO “limpio” solo con campos válidos en BD para el repositorio
+    const dto: CreateProductDTO = {
+      name: data.name,
+      slug,
+      description,
+      brand: data.brand ?? null,
+      jerseyStyle: data.jerseyStyle,
+      authentic: data.authentic ?? false,
+      clubId: clubId!,       // requerido por el modelo
+      seasonId: seasonId!,   // requerido por el modelo
+      imageUrl: data.imageUrl,
     };
 
-    return await this.repository.create(normalizedData);
+    return await this.repository.create(dto);
   }
-  
 
-async createVariant(data: CreateVariantDTO) {
+  async createVariant(data: CreateVariantDTO) {
     return await this.repository.createVariant(data);
   }
+
   /**
    * Busca productos por término de búsqueda
    * (Lo implementaremos después en TAREA 4)
    */
-  async searchProducts(query: string): Promise<ProductWithRelations[]> {
+  async searchProducts(_query: string): Promise<ProductWithRelations[]> {
     // TODO: Implementar búsqueda full-text
     throw new Error('Search not implemented yet');
   }
 }
-
