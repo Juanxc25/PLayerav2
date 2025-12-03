@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ShoppingBag, Package, Users, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Package, Users, Settings, LogOut, Tag, Shield, Trophy } from "lucide-react";
+
 
 const MENU_ITEMS = [
   { name: "Dashboard", icon: LayoutDashboard, path: "/admin" },
@@ -9,6 +10,9 @@ const MENU_ITEMS = [
   { name: "Órdenes", icon: Package, path: "/admin/orders" },
   { name: "Clientes", icon: Users, path: "/admin/customers" },
   { name: "Ajustes", icon: Settings, path: "/admin/settings" },
+  { name: "Estilos / Tags", icon: Tag, path: "/admin/tags" },
+  { name: "Equipos / Clubes", icon: Shield, path: "/admin/clubs" },
+  { name: "Ligas / Competiciones", icon: Trophy, path: "/admin/leagues" },
 ];
 
 const AdminSidebar = () => {

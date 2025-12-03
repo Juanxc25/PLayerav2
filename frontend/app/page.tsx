@@ -2,6 +2,7 @@ import Navbar from '../components/Navbar';
 import Hero from '../components/Hero';
 import ProductCarousel from '../components/ProductCarousel';
 import FootballSlider from '../components/FootballSlider';
+import Link from 'next/link'; // <--- IMPORTANTE: Importar Link
 
 export default function HomePage() {
   return (
@@ -11,7 +12,6 @@ export default function HomePage() {
 
       {/* 2. Sección Principal (Carrusel de imágenes Hero) */}
       <Hero />
-      
       
       {/* 4. SECCIÓN TENDENCIAS (Estilo Mosaico Fijo - 2 Columnas) */}
       <section className="py-24 px-6 border-t border-white/5">
@@ -27,7 +27,8 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
              
              {/* Card 1: IZQUIERDA (Street Style) */}
-             <div className="group relative w-full h-[600px] bg-[#1a1a1a] overflow-hidden cursor-pointer">
+             {/* AHORA ES UN LINK QUE LLEVA A LA COLECCIÓN */}
+             <Link href="/collections/street-style" className="group relative w-full h-[600px] bg-[#1a1a1a] overflow-hidden cursor-pointer block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
                   src="https://blob.postadeportes.com/images/2025/10/02/page-07682079-focus-0-0-1200-600.webp" 
@@ -38,10 +39,11 @@ export default function HomePage() {
                    <h4 className="text-3xl font-black uppercase tracking-tighter text-white drop-shadow-md">Street Style</h4>
                    <p className="text-gray-400 mt-2 font-medium">Del estadio a las calles.</p>
                 </div>
-             </div>
+             </Link>
              
              {/* Card 2: DERECHA (Retro Kits) */}
-             <div className="group relative w-full h-[600px] bg-[#1a1a1a] overflow-hidden cursor-pointer">
+             {/* AHORA ES UN LINK QUE LLEVA A LA COLECCIÓN */}
+             <Link href="/collections/retro-kits" className="group relative w-full h-[600px] bg-[#1a1a1a] overflow-hidden cursor-pointer block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img 
                   src="https://www.soccerbible.com/media/152823/adi-retro-feds-6-min.jpg" 
@@ -52,7 +54,7 @@ export default function HomePage() {
                    <h4 className="text-3xl font-black uppercase tracking-tighter text-white drop-shadow-md">Retro Kits</h4>
                    <p className="text-gray-400 mt-2 font-medium">Volver al Pasado.</p>
                 </div>
-             </div>
+             </Link>
 
           </div>
         </div>
