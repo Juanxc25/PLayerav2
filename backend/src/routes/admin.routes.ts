@@ -39,8 +39,10 @@ router.post('/login', async (req, res) => {
     return res.status(401).json({ error: 'Contraseña incorrecta' });
   }
 
-  // Generar y devolver el token JWT
-  const token = generateToken();
+  const token = generateToken({
+  sub: 'admin',      // el "subject" del token (puede ser un id)
+  role: 'admin',     // rol del usuario
+});
 
   res.json({
     token,
